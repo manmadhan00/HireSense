@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HireSense · ATS Resume Analyzer</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#141a2b;--mute:#69738a;--line:#e5e8f0;--acc:#4f46e5;--ok:#16a34a;--bad:#dc2626;--warn:#d97706}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,Segoe UI,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:linear-gradient(120deg,#1e1b4b,#4338ca 60%,#0891b2);color:#fff;padding:34px 6vw 70px}
+header h1{margin:0;font-size:30px}header p{margin:6px 0 0;opacity:.85}
+.wrap{max-width:1180px;margin:-50px auto 40px;padding:0 20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;box-shadow:0 6px 24px #1e1b4b10}
+h3{margin:0 0 12px;font-size:16px}
+.drop{display:block;border:2px dashed var(--line);border-radius:12px;padding:26px;text-align:center;color:var(--mute);cursor:pointer;transition:.2s}
+.drop.on,.drop:hover{border-color:var(--acc);background:#eef2ff;color:var(--ink)}
+textarea{width:100%;min-height:170px;border:1px solid var(--line);border-radius:12px;padding:12px;font:inherit;resize:vertical}
+textarea:focus{outline:2px solid var(--acc)}
+.btn{background:var(--acc);color:#fff;border:0;border-radius:12px;padding:13px 24px;font-weight:700;cursor:pointer;font-size:15px}
+.btn:disabled{opacity:.6}.or{color:var(--mute);font-size:13px;margin:10px 0}
+.score{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+.ring{--v:0;width:150px;height:150px;border-radius:50%;background:conic-gradient(var(--c,var(--acc)) calc(var(--v)*1%),#e8eaf3 0);display:grid;place-items:center}
+.ring div{width:118px;height:118px;border-radius:50%;background:#fff;display:grid;place-items:center;text-align:center}
+.ring b{font-size:36px;line-height:1}.ring span{font-size:12px;color:var(--mute)}
+.bars{flex:1;min-width:240px}.bar{margin:9px 0}.bar label{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.track{height:9px;background:#eef0f6;border-radius:9px;overflow:hidden}.fill{height:100%;background:var(--acc);border-radius:9px;transition:width .8s}
+.chips{display:flex;flex-wrap:wrap;gap:7px}.chip{padding:4px 11px;border-radius:20px;font-size:13px;font-weight:600}
+.have{background:#dcfce7;color:#166534}.miss{background:#fee2e2;color:#991b1b}.kw{background:#fef3c7;color:#92400e}.sk{background:#e0e7ff;color:#3730a3}
+.check{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:14px}.check:last-child{border:0}
+.check small{display:block;color:var(--mute)}
+ol.tips li{margin:6px 0}
+.verdict{font-size:20px;font-weight:800;margin:0}
+#result{display:none;margin-top:18px}.full{grid-column:1/-1}
+.ai{display:flex;gap:8px;margin-top:8px}.ai input{flex:1;border:1px solid var(--line);border-radius:10px;padding:10px}
+.muted{color:var(--mute);font-size:13px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><h1>🎯 HireSense</h1><p>See your resume the way an Applicant Tracking System sees it — match score, missing skills and exact fixes.</p></header>
+<div class="wrap">
+  <div class="grid">
+    <div class="card"><h3>1 · Your resume</h3>
+      <label class="drop" id="drop"><span id="dropTxt">📄 Drop your resume here or click to choose<br><small>PDF, DOCX or TXT · max 5 MB</small></span><input type="file" id="file" accept=".pdf,.docx,.txt" hidden></label>
+      <div class="or">…or paste the text</div><textarea id="resumeText" placeholder="Paste resume text"></textarea></div>
+    <div class="card"><h3>2 · Job description</h3>
+      <textarea id="jd" style="min-height:262px" placeholder="Paste the job description you are applying for (optional — without it you get the ATS readiness check only)"></textarea></div>
+  </div>
+  <div style="text-align:center;margin-top:18px"><button class="btn" id="go">Analyze my resume →</button></div>
+
+  <div id="result">
+    <div class="grid">
+      <div class="card full"><div class="score">
+        <div class="ring" id="ring"><div><b id="overall">0</b><span>overall</span></div></div>
+        <div class="bars"><p class="verdict" id="verdict"></p><div id="bars"></div></div>
+      </div></div>
+      <div class="card"><h3>✅ Skills that match the job</h3><div class="chips" id="have"></div>
+        <h3 style="margin-top:18px">❌ Missing skills</h3><div class="chips" id="miss"></div>
+        <h3 style="margin-top:18px">🔑 Job keywords not in your resume</h3><div class="chips" id="kw"></div></div>
+      <div class="card"><h3>🛠 Top fixes</h3><ol class="tips" id="tips"></ol>
+        <h3 style="margin-top:18px">✨ AI bullet rewrite <span class="muted">(uses local Ollama)</span></h3>
+        <div class="ai"><input id="bullet" placeholder="Paste one resume bullet"><button class="btn" id="imp" style="padding:10px 16px">Improve</button></div>
+        <p class="muted" id="impOut"></p></div>
+      <div class="card"><h3>📋 ATS checklist</h3><div id="checks"></div></div>
+      <div class="card"><h3>🧠 Skills detected in your resume</h3><div class="chips" id="skills"></div>
+        <h3 style="margin-top:18px">🕘 Recent analyses</h3><div id="hist" class="muted"></div></div>
+    </div>
+  </div>
+</div>
+<script>
+const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));
+let file=null;
+const pick=f=>{if(!f)return;file=f;$("#dropTxt").innerHTML=`✅ ${esc(f.name)}<br><small>click to change</small>`};
+$("#file").onchange=e=>pick(e.target.files[0]);
+["dragover","dragleave","drop"].forEach(t=>$("#drop").addEventListener(t,e=>{e.preventDefault();$("#drop").classList.toggle("on",t==="dragover");if(t==="drop")pick(e.dataTransfer.files[0])}));
+const chips=(el,arr,cls,empty)=>$(el).innerHTML=arr.length?arr.map(x=>`<span class="chip ${cls}">${esc(x)}</span>`).join(""):`<span class="muted">${empty}</span>`;
+const color=v=>v>=80?"var(--ok)":v>=60?"var(--warn)":"var(--bad)";
+$("#go").onclick=async()=>{
+  const fd=new FormData();if(file)fd.append("resume",file);fd.append("resumeText",$("#resumeText").value);fd.append("jd",$("#jd").value);
+  $("#go").disabled=true;$("#go").textContent="Analyzing…";
+  try{const r=await fetch("/api/analyze",{method:"POST",body:fd});const d=await r.json();if(!r.ok)throw new Error(d.error);render(d)}
+  catch(e){alert(e.message)}finally{$("#go").disabled=false;$("#go").textContent="Analyze my resume →"}};
+function render(d){
+  $("#result").style.display="block";$("#overall").textContent=d.overall;const ring=$("#ring");ring.style.setProperty("--v",d.overall);ring.style.setProperty("--c",color(d.overall));
+  $("#verdict").textContent=d.verdict;$("#verdict").style.color=color(d.overall);
+  const bars=[["ATS readiness",d.atsScore]];if(d.match)bars.unshift(["Job match",d.match.score],["Skill coverage",d.match.coverage],["Content similarity (TF-IDF)",d.match.similarity]);
+  $("#bars").innerHTML=bars.map(([l,v])=>`<div class="bar"><label><span>${l}</span><b>${v}%</b></label><div class="track"><div class="fill" style="width:${v}%;background:${color(v)}"></div></div></div>`).join("");
+  chips("#have",d.match?.have||[],"have",d.match?"None yet":"Add a job description to compare");chips("#miss",d.match?.missing||[],"miss",d.match?"Nothing missing 🎉":"—");chips("#kw",d.match?.missingKeywords||[],"kw","—");
+  chips("#skills",d.skills,"sk","No known skills found");
+  $("#tips").innerHTML=d.suggestions.map(t=>`<li>${esc(t)}</li>`).join("")||"<li>Looks great!</li>";
+  $("#checks").innerHTML=d.ats.checks.map(c=>`<div class="check"><span>${c.pass?"✅":"⚠️"}</span><div>${esc(c.label)}${c.pass?"":`<small>${esc(c.tip)}</small>`}</div></div>`).join("");
+  $("#result").scrollIntoView({behavior:"smooth"});loadHist()}
+$("#imp").onclick=async()=>{$("#impOut").textContent="Thinking…";const r=await fetch("/api/improve",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({bullet:$("#bullet").value,jd:$("#jd").value})});const d=await r.json();$("#impOut").innerHTML=r.ok?`<b>${esc(d.improved)}</b> <br>— ${esc(d.model)}`:esc(d.error)};
+async function loadHist(){const h=await (await fetch("/api/history")).json();$("#hist").innerHTML=h.slice(0,6).map(x=>`<div>${new Date(x.at).toLocaleString()} · <b>${x.overall}</b> · ${esc(x.file)} → ${esc(x.jdTitle)}</div>`).join("")||"None yet"}
+</script>
+</body>
+</html>
